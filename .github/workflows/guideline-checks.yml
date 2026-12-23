@@ -106,15 +106,15 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
+          # Create the label on first use; without it, gh refuses to create the issue.
+          if ! gh api "repos/$GITHUB_REPOSITORY/labels/freshness" --silent 2>/dev/null; then
+            gh label create freshness -R "$GITHUB_REPOSITORY" --color FBCA04 --description "Sources that need re-checking"
+          fi
           title="Weekly source check failed"
           existing=$(gh issue list -R "$GITHUB_REPOSITORY" --label freshness --state open --search "\"$title\" in:title" --json number -q '.[0].number')
           body="The scheduled check found broken, retired or stale sources: $RUN_URL
 
           Fix them with the reverify-sources skill, or see CONTRIBUTING.md (Scores, IDs and freshness)."
-          # Create the label on first use; without it, gh refuses to create the issue.
-          if ! gh api "repos/$GITHUB_REPOSITORY/labels/freshness" --silent 2>/dev/null; then
-            gh label create freshness -R "$GITHUB_REPOSITORY" --color FBCA04 --description "Sources that need re-checking"
-          fi
           if [ -n "$existing" ]; then
             gh issue comment "$existing" -R "$GITHUB_REPOSITORY" --body "Failed again: $RUN_URL"
           else
