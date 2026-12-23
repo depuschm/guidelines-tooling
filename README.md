@@ -45,7 +45,7 @@ Before you use the link checker or build the website locally, download the newes
 | `guideline_dirs` | `["general", "specific"]` | Folders whose rules and table rows need a source |
 | `sources.still_checked` | `[]` | Addresses that the link check skips but the source check still requests. They start with one of these texts. |
 | `sources.retry_statuses` | `[502, 503, 504]` | HTTP statuses that are requested again, up to three times in all |
-| `sources.outage_statuses` | `[]` | HTTP statuses that are listed as unreachable and don't fail the check |
+| `sources.outage_statuses` | `[502, 503, 504]` | HTTP statuses that are listed as unreachable and don't fail the check, because an outage is usually temporary. The link check accepts the same ones (`accept` in `lychee.toml`). |
 | `sources.wait_when_rate_limited` | `false` | Wait and try again when a site answers "too many requests" (HTTP 429) |
 | `sources.slow_hosts` | github.com | Sites to request slowly: how many requests at once, and the pause in seconds after each |
 | `ranking.highest_rule_level` | `"Strongly recommended"` | Name for key rules with a score of 9 or 10 |

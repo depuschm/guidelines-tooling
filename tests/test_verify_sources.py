@@ -74,9 +74,9 @@ class SourcesTest(RepositoryTest):
     def test_moved_blocked_and_suspect_sources_do_not_fail(self):
         self.assertEqual(self.check("/ok", "/moved", "/403", "/old")[0], 0)
 
-    def test_server_errors_are_retried_and_fail_by_default(self):
+    def test_outages_are_retried_and_other_server_errors_fail(self):
         code, verdicts, requests, waits = self.check("/503", "/502-once", "/408")
-        self.assertEqual((code, verdicts), (1, {"/503": "broken", "/408": "broken"}))
+        self.assertEqual((code, verdicts), (1, {"/503": "unreachable", "/408": "broken"}))
         self.assertEqual(requests, {"/503": 3, "/502-once": 2, "/408": 1})
         self.assertEqual(sorted(waits), [5, 5, 10, 15])
 
