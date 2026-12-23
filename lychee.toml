@@ -1,0 +1,46 @@
+# Shared settings of the link checker lychee (https://lychee.cli.rs/) for all guidelines repositories.
+# Each repository adds its own lychee.toml. Run both from the repository's root, the shared one first:
+#
+#   lychee --config tooling/lychee.toml --config lychee.toml './**/*.md'
+#
+# lychee adds up the lists `exclude` and `exclude_path` and the [hosts] of the two files. For every other
+# setting the later file wins, so a repository can override it (tested with lychee 0.24.2).
+# scripts/verify_sources.py reads both files in the same way.
+
+max_concurrency = 8
+max_retries = 3
+retry_wait_time = 5
+timeout = 30
+
+# Cache successful results for two days (CI restores .lycheecache between runs), so each
+# run only re-checks links that are new, due, or failed last time. Failures aren't cached.
+cache = true
+max_cache_age = "2d"
+cache_exclude_status = "400.."
+
+# christian-guidelines sends Chrome 158 instead, because some of its hosts drop connections from
+# Chrome 131 and older.
+user_agent = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36"
+
+# 429 = rate limited (e.g. YouTube, GitHub); the page exists.
+accept = ["200..=299", "429"]
+
+exclude = [
+  # Template placeholders.
+  '^https://example\.com/',
+]
+
+exclude_path = [
+  '(^|/)specific/_template/',
+  # The generated website (scripts/build_site.py), when built locally.
+  '(^|/)build/',
+  # This tooling, when it's a submodule of a guidelines repository.
+  '(^|/)tooling/',
+]
+
+# Host settings go last: in TOML, every key after a [table] header belongs to that table.
+
+# github.com answers bursts of requests with HTTP 503 or 504, so go slowly there.
+[hosts."github.com"]
+concurrency = 2
+request_interval = "500ms"

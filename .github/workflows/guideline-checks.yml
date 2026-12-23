@@ -1,0 +1,149 @@
+name: Guideline checks
+
+# The checks that every guidelines repository runs. Each repository calls this workflow from its own
+# .github/workflows/checks.yml; README.md shows how. The jobs run on the calling repository.
+on:
+  workflow_call:
+    inputs:
+      extra-checks:
+        description: Commands that the repository adds to the citation and score checks, one per line
+        type: string
+        default: ""
+      save-cache-after-failure:
+        description: Save the link cache even when links fail, so the next run re-checks only those
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  citations:
+    name: Every rule has a source and a score
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: true
+      - run: python3 scripts/check_citations.py
+      - run: python3 scripts/rank.py check
+      - name: Run the repository's own checks
+        if: inputs.extra-checks != ''
+        env:
+          EXTRA_CHECKS: ${{ inputs.extra-checks }}
+        run: bash -euxo pipefail -c "$EXTRA_CHECKS"
+
+  links:
+    name: Links resolve
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: true
+      # Working links stay cached for two days (lychee.toml), so most runs only check new links and the
+      # ones that failed last time. Restore and save are separate steps, because the combined action can
+      # save only after a successful job.
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .lycheecache
+          key: lychee-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: lychee-
+      - uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2.9.0
+        with:
+          args: --config tooling/lychee.toml --config lychee.toml --no-progress './**/*.md'
+          fail: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      # lychee writes the cache at the end of its run, so a cancelled run has nothing new to save.
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: ${{ success() || (inputs.save-cache-after-failure && !cancelled()) }}
+        with:
+          path: .lycheecache
+          key: lychee-${{ github.run_id }}-${{ github.run_attempt }}
+
+  sources:
+    name: Sources are alive and fresh
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: true
+      - name: Detect broken and retired sources
+        run: python3 scripts/verify_sources.py
+      - name: Report sources not verified in the last year
+        if: always()
+        run: |
+          {
+            echo '## Sources not verified in the last 365 days'
+            echo '```'
+            python3 scripts/verify_sources.py --stale
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  stale:
+    name: No source left unverified for a year
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: true
+      - run: python3 scripts/verify_sources.py --stale --strict
+
+  report:
+    name: Open an issue when the weekly check fails
+    needs: [links, sources, stale]
+    if: failure() && github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          # Create the label on first use; without it, gh refuses to create the issue.
+          if ! gh api "repos/$GITHUB_REPOSITORY/labels/freshness" --silent 2>/dev/null; then
+            gh label create freshness -R "$GITHUB_REPOSITORY" --color FBCA04 --description "Sources that need re-checking"
+          fi
+          title="Weekly source check failed"
+          existing=$(gh issue list -R "$GITHUB_REPOSITORY" --label freshness --state open --search "\"$title\" in:title" --json number -q '.[0].number')
+          body="The scheduled check found broken, retired or stale sources: $RUN_URL
+
+          Fix them with the reverify-sources skill, or see CONTRIBUTING.md (Scores, IDs and freshness)."
+          if [ -n "$existing" ]; then
+            gh issue comment "$existing" -R "$GITHUB_REPOSITORY" --body "Failed again: $RUN_URL"
+          else
+            gh issue create -R "$GITHUB_REPOSITORY" --title "$title" --label freshness --body "$body"
+          fi
+
+  workflows:
+    name: Workflows pass a security audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # zizmor audits the workflows for unpinned actions, excessive permissions, credential persistence
+      # and template injection, as in the architecture guidelines' GitHub Actions rules
+      # (https://depuschm.github.io/architecture-guidelines/specific/github-actions/).
+      - uses: zizmorcore/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1 # v0.9.2
+        with:
+          advanced-security: false
+
+  plugin:
+    name: Plugin manifests are valid
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: npm install -g @anthropic-ai/claude-code # zizmor: ignore[adhoc-packages] the CLI is the tool under test, always latest
+      - run: claude plugin validate .

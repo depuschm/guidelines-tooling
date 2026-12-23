@@ -1,0 +1,3 @@
+# Builds the guidelines websites (scripts/build_site.py in each repository). Pinned because Zensical is
+# pre-1.0; Dependabot proposes updates.
+zensical==0.1.6
