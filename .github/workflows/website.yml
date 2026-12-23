@@ -5,6 +5,17 @@ name: Website
 # .github/workflows/site.yml; README.md shows how. The jobs run on the calling repository.
 on:
   workflow_call:
+    inputs:
+      # These are for guidelines-tooling's own checks, which run this workflow on the guidelines
+      # repositories before a change is merged.
+      repository:
+        description: Repository to run on, instead of the calling one
+        type: string
+        default: ""
+      tooling-ref:
+        description: Version of guidelines-tooling to use
+        type: string
+        default: main
 
 permissions:
   contents: read
@@ -15,20 +26,26 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          repository: ${{ inputs.repository || github.repository }}
           persist-credentials: false
-          submodules: true
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: depuschm/guidelines-tooling
+          ref: ${{ inputs.tooling-ref }}
+          path: tooling
+          persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.13"
       - run: pip install -r tooling/requirements.txt
       - run: python3 scripts/build_site.py
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
-        if: github.event_name != 'pull_request'
+        if: github.event_name != 'pull_request' && inputs.repository == ''
         with:
           path: build/site
 
   deploy:
-    if: github.event_name != 'pull_request'
+    if: github.event_name != 'pull_request' && inputs.repository == ''
     needs: build
     runs-on: ubuntu-latest
     permissions:

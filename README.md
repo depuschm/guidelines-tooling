@@ -7,7 +7,7 @@ Shared scripts, link-check settings and GitHub Actions workflows for these repos
 - [moral-guidelines](https://github.com/depuschm/moral-guidelines)
 - [christian-guidelines](https://github.com/depuschm/christian-guidelines)
 
-A fix made here reaches all of them. What differs between them stays in each repository, as settings.
+The repositories always use the newest version on `main`, so a change merged here reaches all of them at once. What differs between them stays in each repository, as settings.
 
 ## What's here
 
@@ -20,24 +20,20 @@ A fix made here reaches all of them. What differs between them stays in each rep
 | [guideline-checks.yml](.github/workflows/guideline-checks.yml) | Workflow with all checks, and the issue that reports a failed weekly check |
 | [website.yml](.github/workflows/website.yml) | Workflow that builds and deploys the website |
 | [skill-evals.yml](.github/workflows/skill-evals.yml) | Workflow that tests the skills with real models |
-| [templates/starter.py](templates/starter.py) | Small file that keeps commands such as `python3 scripts/check_citations.py` working in each repository |
+| [templates/](templates) | Small files that keep commands such as `python3 scripts/check_citations.py` working in each repository |
 
 `rank.py` and `build_site.py` are still in each repository. They move here later.
 
 ## Using it in a guidelines repository
 
-1. Add this repository as a submodule called `tooling`:
-
-   ```bash
-   git submodule add https://github.com/depuschm/guidelines-tooling tooling
-   ```
-
-2. Copy `templates/starter.py` to `scripts/check_citations.py` and to `scripts/verify_sources.py`. Each copy runs the shared script of the same name, and fetches the submodule first if a fresh clone doesn't have it yet. To use a different script in one repository, put that script there instead.
+1. Copy the files in [templates/](templates) to `scripts/`. `check_citations.py` and `verify_sources.py` run the shared script of the same name through `shared.py`, which downloads this repository into `tooling/` and brings it up to date before each use. To use a different script in one repository, put that script there instead.
+2. Add `tooling/` to `.gitignore`.
 3. Add a `guidelines.toml` with the [settings](#settings).
 4. Keep only the repository's own link settings in its `lychee.toml`.
 5. Call the shared [workflows](#workflows).
+6. Add the repository to both lists in [ci.yml](.github/workflows/ci.yml) here, so that every change is tested with it before it's merged.
 
-Don't change files inside `tooling/` in a guidelines repository. Change them here.
+Before you use the link checker or build the website locally, download the newest version with `python3 scripts/shared.py`.
 
 ## Settings
 
@@ -75,7 +71,7 @@ lychee --config tooling/lychee.toml --config lychee.toml './**/*.md'
 
 ## Workflows
 
-Replace `COMMIT` with the full commit SHA of this repository, the same one the submodule points to.
+The workflows are called at `@main`, so they're always the newest version. The security audit asks for a fixed version instead, which makes sense for other people's code; the comment tells it that this is meant.
 
 `.github/workflows/checks.yml`:
 
@@ -94,7 +90,7 @@ permissions:
 
 jobs:
   guidelines:
-    uses: depuschm/guidelines-tooling/.github/workflows/guideline-checks.yml@COMMIT
+    uses: depuschm/guidelines-tooling/.github/workflows/guideline-checks.yml@main # zizmor: ignore[unpinned-uses] our own code, always the newest
     permissions:
       contents: read
       issues: write # opens an issue when the weekly check fails
@@ -124,7 +120,7 @@ permissions:
 
 jobs:
   website:
-    uses: depuschm/guidelines-tooling/.github/workflows/website.yml@COMMIT
+    uses: depuschm/guidelines-tooling/.github/workflows/website.yml@main # zizmor: ignore[unpinned-uses] our own code, always the newest
     permissions:
       contents: read
       pages: write
@@ -144,7 +140,7 @@ permissions:
 
 jobs:
   evals:
-    uses: depuschm/guidelines-tooling/.github/workflows/skill-evals.yml@COMMIT
+    uses: depuschm/guidelines-tooling/.github/workflows/skill-evals.yml@main # zizmor: ignore[unpinned-uses] our own code, always the newest
     secrets:
       ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
 ```
@@ -153,13 +149,17 @@ Its inputs are `runs`, `model`, `judge-model`, `allow-tools` (one per line) and 
 
 ## Changing something here
 
-- A change reaches a repository only when it updates its submodule and the commit in its workflows.
+- A change reaches every repository as soon as it's merged. The checks here therefore run the shared workflows on the repositories themselves, with the new version: they check the citations and scores, build the website and read the link settings, but don't request links or sources. Merge only when they're green.
+- The websites use a new version of Zensical from their next build on.
+- The tag `v1.0.0` marks the first complete version. Nothing uses it.
 - Add new behaviour as a setting that is off by default, so that an update doesn't change what the other repositories do.
 - Run the tests before you open a pull request:
 
   ```bash
   python3 -m unittest discover -s tests
   ```
+
+- To try a change in a guidelines repository first, switch its `tooling/` to a branch: `git -C tooling switch -c my-change`. A branch isn't updated automatically. Go back to the newest version with `git -C tooling switch --detach`.
 
 ## License
 

@@ -9,6 +9,20 @@ on:
         description: Commands that the repository adds to the citation and score checks, one per line
         type: string
         default: ""
+      # The rest is for guidelines-tooling's own checks, which run this workflow on the guidelines
+      # repositories before a change is merged.
+      repository:
+        description: Repository to run on, instead of the calling one
+        type: string
+        default: ""
+      tooling-ref:
+        description: Version of guidelines-tooling to use
+        type: string
+        default: main
+      offline:
+        description: Don't request any links or sources, only check that the scripts and settings work
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -20,8 +34,14 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          repository: ${{ inputs.repository || github.repository }}
           persist-credentials: false
-          submodules: true
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: depuschm/guidelines-tooling
+          ref: ${{ inputs.tooling-ref }}
+          path: tooling
+          persist-credentials: false
       - run: python3 scripts/check_citations.py
       - run: python3 scripts/rank.py check
       - name: Run the repository's own checks
@@ -38,13 +58,19 @@ jobs:
     # never stops the weekly check. A stopped check saves no cache (see below), so with pushes in quick
     # succession no check finishes until there's a pause.
     concurrency:
-      group: links-${{ github.event_name }}-${{ github.ref }}
+      group: links-${{ inputs.repository }}-${{ github.event_name }}-${{ github.ref }}
       cancel-in-progress: true
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          repository: ${{ inputs.repository || github.repository }}
           persist-credentials: false
-          submodules: true
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: depuschm/guidelines-tooling
+          ref: ${{ inputs.tooling-ref }}
+          path: tooling
+          persist-credentials: false
       # Working links stay cached for two days (lychee.toml), so most runs only check new links and the
       # ones that failed last time. Restore and save are separate steps, because the combined action
       # saves only after a successful job, and then every run after a failure would start over.
@@ -55,7 +81,7 @@ jobs:
           restore-keys: lychee-
       - uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2.9.0
         with:
-          args: --config tooling/lychee.toml --config lychee.toml --no-progress './**/*.md'
+          args: --config tooling/lychee.toml --config lychee.toml --no-progress ${{ inputs.offline && '--offline' || '' }} './**/*.md'
           fail: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -72,9 +98,16 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          repository: ${{ inputs.repository || github.repository }}
           persist-credentials: false
-          submodules: true
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: depuschm/guidelines-tooling
+          ref: ${{ inputs.tooling-ref }}
+          path: tooling
+          persist-credentials: false
       - name: Detect broken and retired sources
+        if: ${{ !inputs.offline }}
         run: python3 scripts/verify_sources.py
       - name: Report sources not verified in the last year
         if: always()
@@ -93,8 +126,14 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          repository: ${{ inputs.repository || github.repository }}
           persist-credentials: false
-          submodules: true
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: depuschm/guidelines-tooling
+          ref: ${{ inputs.tooling-ref }}
+          path: tooling
+          persist-credentials: false
       - run: python3 scripts/verify_sources.py --stale --strict
 
   report:
@@ -130,6 +169,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          repository: ${{ inputs.repository || github.repository }}
           persist-credentials: false
       # zizmor audits the workflows for unpinned actions, excessive permissions, credential persistence
       # and template injection, as in the architecture guidelines' GitHub Actions rules
@@ -144,6 +184,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          repository: ${{ inputs.repository || github.repository }}
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:

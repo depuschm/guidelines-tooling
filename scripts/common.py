@@ -1,6 +1,6 @@
 """What the shared scripts have in common: which guidelines repository they work on, and its settings.
 
-The scripts run on the repository around this checkout: the nearest folder above it with a guidelines.toml.
+The scripts run on the repository around this folder: the nearest folder above it with a guidelines.toml.
 Set the environment variable GUIDELINES_ROOT to work on another folder, as the tests do.
 """
 

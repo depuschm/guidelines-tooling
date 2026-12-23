@@ -1,21 +1,26 @@
 version: 2
+
+# All updates arrive together, in one pull request a week. Once it's merged, every guidelines repository uses it.
+multi-ecosystem-groups:
+  updates:
+    schedule:
+      interval: weekly
+
 updates:
-  # Keeps the actions used in the shared workflows current. They're pinned to commit SHAs, and Dependabot updates
+  # Keeps the actions used in the workflows current. They're pinned to commit SHAs, and Dependabot updates
   # the SHA together with its version comment.
   - package-ecosystem: github-actions
     directory: /
-    schedule:
-      interval: weekly
+    patterns: ["*"]
+    multi-ecosystem-group: updates
     # Wait a week after a release before proposing it, so a compromised release is more
     # likely to be caught and pulled first.
     cooldown:
       default-days: 7
-  # Keeps the website generator (requirements.txt) current for all guidelines repositories.
+  # Keeps the website generator (requirements.txt) current.
   - package-ecosystem: pip
     directory: /
-    schedule:
-      interval: weekly
-    # Wait a week after a release before proposing it, so a compromised release is more
-    # likely to be caught and pulled first.
+    patterns: ["*"]
+    multi-ecosystem-group: updates
     cooldown:
       default-days: 7
