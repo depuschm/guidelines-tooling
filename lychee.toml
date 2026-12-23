@@ -34,7 +34,7 @@ exclude_path = [
   '(^|/)specific/_template/',
   # The generated website (scripts/build_site.py), when built locally.
   '(^|/)build/',
-  # This tooling, when it's a submodule of a guidelines repository.
+  # This tooling, when it's downloaded into a guidelines repository.
   '(^|/)tooling/',
 ]
 

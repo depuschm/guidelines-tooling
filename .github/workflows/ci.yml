@@ -1,13 +1,19 @@
 name: Checks
 
-# The checks of this repository itself. The workflows for the guidelines repositories are
-# guideline-checks.yml, website.yml and skill-evals.yml.
+# The checks of this repository itself. They also run the shared workflows on the guidelines repositories with
+# the version that is being checked: those repositories always use the newest version on main, so a mistake has to
+# show up here, before it's merged. Only links and sources aren't requested, because a website that is down says
+# nothing about a change here.
 on:
   push:
   pull_request:
 
 permissions:
   contents: read
+
+concurrency:
+  group: checks-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   tests:
@@ -43,3 +49,37 @@ jobs:
       - uses: zizmorcore/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1 # v0.9.2
         with:
           advanced-security: false
+
+  # A branch is checked when it's pushed, so its pull request doesn't need to repeat the next two jobs.
+  guidelines:
+    name: ${{ matrix.repository }}
+    if: github.event_name == 'push'
+    strategy:
+      fail-fast: false
+      matrix:
+        # Add a repository here once it uses this tooling.
+        repository: [architecture-guidelines]
+    uses: $/.github/workflows/guideline-checks.yml
+    permissions:
+      contents: read
+      issues: write # only asked for by the weekly report, which never runs here
+    with:
+      repository: depuschm/${{ matrix.repository }}
+      tooling-ref: ${{ github.sha }}
+      offline: true
+
+  website:
+    name: ${{ matrix.repository }}
+    if: github.event_name == 'push'
+    strategy:
+      fail-fast: false
+      matrix:
+        repository: [architecture-guidelines]
+    uses: $/.github/workflows/website.yml
+    permissions:
+      contents: read
+      pages: write # only asked for by the deployment, which never runs here
+      id-token: write
+    with:
+      repository: depuschm/${{ matrix.repository }}
+      tooling-ref: ${{ github.sha }}
