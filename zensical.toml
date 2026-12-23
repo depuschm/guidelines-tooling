@@ -1,0 +1,73 @@
+# Settings of the websites, built with Zensical (https://zensical.org/), the successor to Material for MkDocs.
+# scripts/build_site.py adds the repository's own zensical.toml (its name, addresses and logo), docs_dir,
+# site_dir and the navigation, and builds the site into build/site/ of that repository. A value can't be
+# in both files.
+
+[project]
+# Used for the "view source" button. Pages are staged with their repository paths;
+# build_site.py fixes the few that it renames.
+edit_uri = "edit/main/"
+copyright = "Guidelines: CC BY 4.0 · Code and skills: MIT"
+
+[project.theme]
+language = "en"
+# System fonts: the default loads Google Fonts, which sends every visitor's IP address to Google
+# without their consent.
+font = false
+# Written into the site by build_site.py.
+favicon = "assets/favicon.svg"
+# No navigation.sections: with this many pages, collapsible sections keep the sidebar short, and
+# navigation.prune leaves the closed ones out of each page.
+# No content.action.edit: almost any edit here needs `rank.py fix` afterwards, which a web
+# edit can't run, so the button would mostly lead to pull requests that fail CI.
+features = [
+  "content.action.view",
+  "content.code.copy",
+  "content.tooltips",
+  "navigation.footer",
+  "navigation.indexes",
+  "navigation.instant",
+  "navigation.instant.prefetch",
+  "navigation.path",
+  "navigation.prune",
+  "navigation.tabs",
+  "navigation.top",
+  "navigation.tracking",
+  "search.highlight",
+  "toc.follow",
+]
+
+[[project.theme.palette]]
+media = "(prefers-color-scheme)"
+toggle.icon = "lucide/sun-moon"
+toggle.name = "Switch to light mode"
+
+[[project.theme.palette]]
+media = "(prefers-color-scheme: light)"
+scheme = "default"
+toggle.icon = "lucide/sun"
+toggle.name = "Switch to dark mode"
+
+[[project.theme.palette]]
+media = "(prefers-color-scheme: dark)"
+scheme = "slate"
+toggle.icon = "lucide/moon"
+toggle.name = "Switch to system preference"
+
+[project.markdown_extensions]
+abbr = {}
+admonition = {}
+attr_list = {}
+md_in_html = {}
+tables = {}
+toc.permalink = true
+pymdownx.details = {}
+pymdownx.highlight.anchor_linenums = true
+pymdownx.inlinehilite = {}
+pymdownx.superfences.custom_fences = [
+  { name = "mermaid", class = "mermaid", format = "pymdownx.superfences.fence_code_format" },
+]
+pymdownx.tasklist.custom_checkbox = true
+# The abbreviations from GLOSSARY.md, which build_site.py writes to build/includes/ and sets
+# base_path for, become tooltips on every page.
+pymdownx.snippets.auto_append = ["abbreviations.md"]

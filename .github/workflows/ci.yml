@@ -58,7 +58,11 @@ jobs:
       fail-fast: false
       matrix:
         # Add a repository here once it uses this tooling.
-        repository: [architecture-guidelines]
+        repository:
+          - architecture-guidelines
+          - procedural-generation-guidelines
+          - moral-guidelines
+          - christian-guidelines
     uses: $/.github/workflows/guideline-checks.yml
     permissions:
       contents: read
@@ -74,7 +78,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        repository: [architecture-guidelines]
+        repository:
+          - architecture-guidelines
+          - procedural-generation-guidelines
+          - moral-guidelines
+          - christian-guidelines
     uses: $/.github/workflows/website.yml
     permissions:
       contents: read
