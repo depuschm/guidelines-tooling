@@ -13,6 +13,10 @@ on:
         description: Save the link cache even when links fail, so the next run re-checks only those
         type: boolean
         default: false
+      cancel-older-link-check:
+        description: Let a new push stop the older link check of the same branch if it's still running
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -37,6 +41,11 @@ jobs:
   links:
     name: Links resolve
     runs-on: ubuntu-latest
+    # With cancel-older-link-check, a new push stops the older link check of the same branch. The event is
+    # part of the group, so a push never stops the weekly check. Without it, every run is a group of its own.
+    concurrency:
+      group: links-${{ inputs.cancel-older-link-check && format('{0}-{1}', github.event_name, github.ref) || github.run_id }}
+      cancel-in-progress: ${{ inputs.cancel-older-link-check }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

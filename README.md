@@ -106,6 +106,9 @@ jobs:
 | --- | --- | --- |
 | `extra-checks` | none | Commands to run after the citation and score checks, one per line |
 | `save-cache-after-failure` | `false` | Save the link cache even when links fail, so the next run checks only those again |
+| `cancel-older-link-check` | `false` | Let a new push stop the older link check of the same branch, so that long checks don't pile up |
+
+A stopped link check doesn't save its cache. With `cancel-older-link-check`, leave enough time between pushes now and then for one check to finish.
 
 Checks that need their own setup, such as a browser, belong in a job of their own in the repository.
 
