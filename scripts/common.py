@@ -6,6 +6,7 @@ Set the environment variable GUIDELINES_ROOT to work on another folder, as the t
 
 import copy
 import csv
+import importlib.util
 import os
 import sys
 import tomllib
@@ -25,7 +26,21 @@ DEFAULTS = {
         "wait_when_rate_limited": False,
         "slow_hosts": {"github.com": {"requests": 2, "pause": 0.5}},
     },
+    "ranking": {
+        "highest_rule_level": "Strongly recommended",
+        "lowest_rule_level": "Conditional",
+        "statement_dirs": [],
+        "legend_after_introduction": False,
+        "tools_section": "How to check",
+        "tools_label": "Checked by",
+        "tools_note": "*Checked by* lists tools from the files' \"How to check\" sections that check the rule automatically.",
+        "cite_note": "Cite rules by ID in reviews, decision records and pull requests.",
+        "checklist_note": "Copy this list into a review or a project kickoff and tick what applies.",
+        "checklist_tools_label": "",
+        "checklist_tools_note": "*Checked by* names tools that can check the rule automatically (see the file's \"How to check\" section).",
+    },
 }
+PARTS = [name for name, value in DEFAULTS.items() if isinstance(value, dict)]
 # Lists that lychee adds up when it gets several settings files. For other settings the later file wins.
 ADDED_LISTS = ("exclude", "exclude_path")
 
@@ -52,17 +67,38 @@ def load_settings(path):
     """The repository's settings on top of the defaults. An unknown name is an error, so typos don't go unnoticed."""
     settings = copy.deepcopy(DEFAULTS)
     own = read_toml(path)
-    sources = own.pop("sources", {})
-    for values, known, where in ((own, DEFAULTS, ""), (sources, DEFAULTS["sources"], "sources.")):
+
+    def check(values, known, where):
         for name, value in values.items():
             if name not in known:
                 sys.exit(f"{path}: unknown setting {where}{name}")
             if type(value) is not type(known[name]):
                 sys.exit(f"{path}: {where}{name} must be a {type(known[name]).__name__}, like {known[name]!r}")
-    settings["sources"]["slow_hosts"].update(sources.pop("slow_hosts", {}))
-    settings["sources"].update(sources)
+
+    check(own, DEFAULTS, "")
+    for part in PARTS:
+        values = own.pop(part, {})
+        check(values, DEFAULTS[part], f"{part}.")
+        for name, value in values.items():
+            if isinstance(value, dict):
+                settings[part][name].update(value)
+            else:
+                settings[part][name] = value
     settings.update(own)
     return settings
+
+
+def load_extras(name):
+    """The repository's own additions to a shared script, scripts/<name>.py, or None. It can import the other
+    scripts of the repository."""
+    path = ROOT / "scripts" / f"{name}.py"
+    if not path.is_file():
+        return None
+    sys.path.append(str(path.parent))  # at the end, so that the shared modules come first
+    spec = importlib.util.spec_from_file_location(name, path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
 
 
 def link_settings():
