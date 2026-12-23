@@ -1,0 +1,74 @@
+name: Skill evals
+
+# Runs a repository's skills against real models, which costs API usage, so repositories start it only by
+# hand. Each repository calls this workflow from its own .github/workflows/evals.yml; README.md shows how.
+on:
+  workflow_call:
+    inputs:
+      runs:
+        description: Runs per case and arm
+        type: string
+        default: "3"
+      model:
+        description: Model that runs the cases (alias or full model ID)
+        type: string
+        default: sonnet
+      judge-model:
+        description: Model that grades the llm checks
+        type: string
+        default: haiku
+      allow-tools:
+        description: Tools that the cases may use, one per line
+        type: string
+        default: |
+          Write
+          Edit
+      max-cost-usd:
+        description: Stop when the run has cost this much
+        type: string
+        default: "10"
+    secrets:
+      ANTHROPIC_API_KEY:
+        description: Without it, the job only explains how to add it
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  evals:
+    runs-on: ubuntu-latest
+    env:
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Explain how to enable
+        if: env.ANTHROPIC_API_KEY == ''
+        run: echo "::notice::Add an ANTHROPIC_API_KEY repository secret to run the skill evals."
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: env.ANTHROPIC_API_KEY != ''
+        with:
+          node-version: 22
+      - if: env.ANTHROPIC_API_KEY != ''
+        run: npm install -g @anthropic-ai/claude-code # zizmor: ignore[adhoc-packages] the CLI is the tool under test, always latest
+      - name: Run evals
+        if: env.ANTHROPIC_API_KEY != ''
+        env:
+          RUNS: ${{ inputs.runs }}
+          MODEL: ${{ inputs.model }}
+          JUDGE_MODEL: ${{ inputs.judge-model }}
+          ALLOW_TOOLS: ${{ inputs.allow-tools }}
+          MAX_COST_USD: ${{ inputs.max-cost-usd }}
+        run: |
+          mapfile -t tools < <(printf '%s\n' "$ALLOW_TOOLS" | sed '/^\s*$/d')
+          claude plugin eval . --trust-plugin --scaffold --allow-tools "${tools[@]}" \
+            --runs "$RUNS" --threshold 0.8 \
+            --model "$MODEL" --judge-model "$JUDGE_MODEL" \
+            --no-publish --max-cost-usd "$MAX_COST_USD" --json results.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always() && env.ANTHROPIC_API_KEY != ''
+        with:
+          name: eval-results
+          path: results.json
