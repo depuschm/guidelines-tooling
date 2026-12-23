@@ -98,14 +98,13 @@ jobs:
     permissions:
       contents: read
       issues: write # opens an issue when the weekly check fails
-    with:
-      save-cache-after-failure: true
 ```
 
 | Input | Default | What it does |
 | --- | --- | --- |
 | `extra-checks` | none | Commands to run after the citation and score checks, one per line |
-| `save-cache-after-failure` | `false` | Save the link cache even when links fail, so the next run checks only those again |
+
+Working links aren't checked again for two days, also after a run that failed. A new push stops the older link check of the same branch if it's still running, so that long checks don't pile up. A stopped check doesn't save its results, so leave enough time between pushes now and then for one check to finish.
 
 Checks that need their own setup, such as a browser, belong in a job of their own in the repository.
 

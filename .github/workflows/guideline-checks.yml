@@ -9,10 +9,6 @@ on:
         description: Commands that the repository adds to the citation and score checks, one per line
         type: string
         default: ""
-      save-cache-after-failure:
-        description: Save the link cache even when links fail, so the next run re-checks only those
-        type: boolean
-        default: false
 
 permissions:
   contents: read
@@ -37,14 +33,21 @@ jobs:
   links:
     name: Links resolve
     runs-on: ubuntu-latest
+    # This job can take from minutes to hours, and several at once fill GitHub's free slots. A new push
+    # therefore stops the older link check of the same branch. The event is part of the group, so a push
+    # never stops the weekly check. A stopped check saves no cache (see below), so with pushes in quick
+    # succession no check finishes until there's a pause.
+    concurrency:
+      group: links-${{ github.event_name }}-${{ github.ref }}
+      cancel-in-progress: true
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           submodules: true
       # Working links stay cached for two days (lychee.toml), so most runs only check new links and the
-      # ones that failed last time. Restore and save are separate steps, because the combined action can
-      # save only after a successful job.
+      # ones that failed last time. Restore and save are separate steps, because the combined action
+      # saves only after a successful job, and then every run after a failure would start over.
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .lycheecache
@@ -58,7 +61,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       # lychee writes the cache at the end of its run, so a cancelled run has nothing new to save.
       - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        if: ${{ success() || (inputs.save-cache-after-failure && !cancelled()) }}
+        if: ${{ !cancelled() }}
         with:
           path: .lycheecache
           key: lychee-${{ github.run_id }}-${{ github.run_attempt }}
