@@ -9,10 +9,6 @@ on:
         description: Commands that the repository adds to the citation and score checks, one per line
         type: string
         default: ""
-      cancel-older-link-check:
-        description: Let a new push stop the older link check of the same branch if it's still running
-        type: boolean
-        default: false
 
 permissions:
   contents: read
@@ -37,11 +33,13 @@ jobs:
   links:
     name: Links resolve
     runs-on: ubuntu-latest
-    # With cancel-older-link-check, a new push stops the older link check of the same branch. The event is
-    # part of the group, so a push never stops the weekly check. Without it, every run is a group of its own.
+    # This job can take from minutes to hours, and several at once fill GitHub's free slots. A new push
+    # therefore stops the older link check of the same branch. The event is part of the group, so a push
+    # never stops the weekly check. A stopped check saves no cache (see below), so with pushes in quick
+    # succession no check finishes until there's a pause.
     concurrency:
-      group: links-${{ inputs.cancel-older-link-check && format('{0}-{1}', github.event_name, github.ref) || github.run_id }}
-      cancel-in-progress: ${{ inputs.cancel-older-link-check }}
+      group: links-${{ github.event_name }}-${{ github.ref }}
+      cancel-in-progress: true
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

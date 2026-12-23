@@ -103,9 +103,8 @@ jobs:
 | Input | Default | What it does |
 | --- | --- | --- |
 | `extra-checks` | none | Commands to run after the citation and score checks, one per line |
-| `cancel-older-link-check` | `false` | Let a new push stop the older link check of the same branch, so that long checks don't pile up |
 
-Working links aren't checked again for two days, also after a run that failed. A stopped link check doesn't save its results, though. With `cancel-older-link-check`, leave enough time between pushes now and then for one check to finish.
+Working links aren't checked again for two days, also after a run that failed. A new push stops the older link check of the same branch if it's still running, so that long checks don't pile up. A stopped check doesn't save its results, so leave enough time between pushes now and then for one check to finish.
 
 Checks that need their own setup, such as a browser, belong in a job of their own in the repository.
 
