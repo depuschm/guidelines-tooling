@@ -18,12 +18,18 @@ cache = true
 max_cache_age = "2d"
 cache_exclude_status = "400.."
 
-# christian-guidelines sends Chrome 158 instead, because some of its hosts drop connections from
-# Chrome 131 and older.
-user_agent = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36"
+# A current Chrome version: some hosts drop connections from outdated browser versions
+# (Chrome 131 and older were refused from December 2026).
+user_agent = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36"
+
+# github.com throttles requests for file pages from CI runners (HTTP 503), so check a file link
+# through raw.githubusercontent.com, which serves the same file.
+remap = ["^https://github\\.com/([^/]+)/([^/]+)/blob/(.+)$ https://raw.githubusercontent.com/$1/$2/$3"]
 
 # 429 = rate limited (e.g. YouTube, GitHub); the page exists.
-accept = ["200..=299", "429"]
+# 502-504 = a server or gateway outage, usually temporary, so it doesn't fail the check. The source check
+# lists these sources as unreachable (outage_statuses), and the re-check of the sources follows up on them.
+accept = ["200..=299", "429", "502..=504"]
 
 exclude = [
   # Template placeholders.

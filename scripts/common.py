@@ -15,14 +15,14 @@ from pathlib import Path
 TOOLING = Path(__file__).resolve().parent.parent
 SETTINGS_NAME = "guidelines.toml"
 
-# Every setting and its default. The defaults switch nothing on that some repositories don't do, so a new
-# setting changes nothing until a repository asks for it. README.md explains each one.
+# Every setting and its default. The defaults are what suits all repositories; what only some of them do is
+# off until a repository asks for it. README.md explains each one.
 DEFAULTS = {
     "guideline_dirs": ["general", "specific"],
     "sources": {
         "still_checked": [],
         "retry_statuses": [502, 503, 504],
-        "outage_statuses": [],
+        "outage_statuses": [502, 503, 504],
         "wait_when_rate_limited": False,
         "slow_hosts": {"github.com": {"requests": 2, "pause": 0.5}},
     },
